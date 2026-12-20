@@ -80,8 +80,8 @@ kbd{font:600 11px var(--body);border:1px solid currentColor;border-radius:4px;pa
 .boost{width:min(260px,60vw);height:6px;border-radius:3px;background:rgba(255,243,228,.18);overflow:hidden}
 .boost i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--accent),var(--gold));transform-origin:left;transition:filter .1s}
 .boost.on i{filter:brightness(1.4)}
-.touch{display:none;justify-content:space-between;align-items:flex-end;gap:12px;pointer-events:none}
-body.touch .touch{display:flex}
+#touch{display:none;justify-content:space-between;align-items:flex-end;gap:12px;pointer-events:none}
+body.touch #touch{display:flex}
 body.touch .bottom{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 104px)}
 .tgrp{display:flex;gap:10px;pointer-events:auto}
 .tb{width:68px;height:68px;border-radius:50%;background:rgba(22,15,36,.55);border:1px solid var(--line);font:700 12px var(--display);letter-spacing:.06em;color:var(--ink);touch-action:none;display:grid;place-items:center;padding:0}
@@ -150,9 +150,9 @@ body.touch .bottom{bottom:calc(env(safe-area-inset-bottom,0px) + var(--tb) + 38p
 #adminPwInput:focus{outline:2px solid var(--gold);outline-offset:1px}
 #adminPwErr{margin:0;color:var(--bad);font-size:12px;min-height:14px}
 #prompt{color:var(--gold);min-height:16px;text-align:center}
-#useBtn{position:fixed;z-index:25;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + var(--tb) + 124px);display:none;pointer-events:auto}
+#useBtn{position:fixed;z-index:25;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + var(--tb) + 124px);display:none;visibility:hidden;pointer-events:auto}
 body.touch #useBtn{display:grid}
-#invBtn{position:fixed;z-index:25;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + var(--tb) + 124px);display:none;pointer-events:auto}
+#invBtn{position:fixed;z-index:25;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + var(--tb) + 124px);display:none;visibility:hidden;pointer-events:auto}
 body.touch #invBtn{display:grid}
 #cross{position:fixed;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;pointer-events:none;z-index:20;display:none}
 #cross:before,#cross:after{content:'';position:absolute;background:rgba(255,255,255,.9);box-shadow:0 0 3px rgba(0,0,0,.8)}
@@ -165,9 +165,12 @@ body.touch #invBtn{display:grid}
 .inv-name{font:700 16px var(--display)}
 .inv-state{font:600 11px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--gold)}
 .inv-meta{font:600 13px var(--body);color:var(--mute)}
+#inv{z-index:40}
 /* Handy: kein Gummiband-Ziehen, kompakte Anzeige auf kleinen Bildschirmen */
 html,body{overscroll-behavior:none}
 .tb{-webkit-touch-callout:none}
+body.touch kbd{display:none}
+body.touch #adminBtn{left:auto;right:max(16px,env(safe-area-inset-right,0px));top:calc(env(safe-area-inset-top,0px) + 70px);bottom:auto;opacity:.72}
 @media (max-width:520px){
   .top-row{gap:6px}
   .right-col{gap:6px}
@@ -185,6 +188,10 @@ html,body{overscroll-behavior:none}
   .go{padding:14px 20px;font-size:16px}
   #useBtn,#invBtn{bottom:calc(env(safe-area-inset-bottom,0px) + var(--tb) + 100px)}
   body.touch .bottom{bottom:calc(env(safe-area-inset-bottom,0px) + var(--tb) + 32px)}
+}
+/* Querformat auf dem Handy: Tempo/Nitro unten in die Mitte, damit sie nicht auf Figur oder Auto liegen */
+@media (orientation:landscape) and (max-height:480px){
+  body.touch .bottom{bottom:calc(env(safe-area-inset-bottom,0px) + 8px)}
 }
 </style>
 
@@ -1307,6 +1314,7 @@ function refreshInv(){
 function toggleInventory(force){
   if(state!=='play')return;
   invOpen=force!=null?!!force:!invOpen;$('#inv').hidden=!invOpen;
+  $('#invHint').textContent=touchAuto?'Ausrüsten: antippen. Tippen auf die Straße: Schießen. Nachladen passiert automatisch.':HINT_INV;
   if(invOpen){for(var k in keys)keys[k]=0;try{document.exitPointerLock&&document.exitPointerLock();}catch(e){}}
   if(CHAR&&CHAR.gun)CHAR.gun.visible=weaponDrawn&&onFoot&&!invOpen;
   refreshInv();
@@ -1360,12 +1368,13 @@ window.addEventListener('keydown',function(e){
 });
 window.addEventListener('keyup',function(e){if(e.key==='h'||e.key==='H')keys.horn=0;var k=KMAP[e.key];if(k)keys[k]=0;});
 window.addEventListener('blur',function(){for(var k in keys)keys[k]=0;});
-var HINT_KEYS=$('#hint').innerHTML;
+var HINT_KEYS=$('#hint').innerHTML,HINT_INV=$('#invHint').innerHTML;
 function setTouchMode(on){
   if(on===touchAuto)return;
   touchAuto=on;document.body.classList.toggle('touch',on);
-  $('#hint').innerHTML=on?'Mit den Pfeilknöpfen lenken, Bremse, Nitro und Hupe per Knopf. Gas gibt das Auto selbst. Anhalten und EIN/AUS für Ein-/Aussteigen, TASCHE für das Inventar. Mit dem Finger über den Bildschirm wischen: Kamera drehen. Tippen: Schießen (mit ausgerüsteter Pistole).':HINT_KEYS;
+  $('#hint').innerHTML=on?'Im Auto: Pfeile lenken, HUPE, BREMSE (tippen: anhalten, nochmal: lösen), NITRO. Gas gibt das Auto selbst. Zu Fuß: LAUF halten, Pfeile lenken, BREMSE rückwärts. EIN/AUS: Aus-/Einsteigen · TASCHE: Inventar. Finger wischen: Kamera · Tippen: Schießen.':HINT_KEYS;
   for(var k in keys)keys[k]=0;
+  document.querySelectorAll('#touch .tb.on').forEach(function(b){b.classList.remove('on');});
 }
 if(window.matchMedia&&matchMedia('(pointer:coarse)').matches)setTouchMode(true);
 window.addEventListener('pointerdown',function(e){if(e.pointerType==='touch')setTouchMode(true);},{passive:true});
@@ -1431,8 +1440,21 @@ function toggleFs(){
 document.querySelectorAll('.tb[data-k]').forEach(function(b){
   var k=b.dataset.k;
   if(k==='use'){b.addEventListener('pointerdown',function(e){e.preventDefault();tryUse();});return;}
-  var on=function(e){e.preventDefault();keys[k]=1;b.classList.add('on');try{b.setPointerCapture(e.pointerId)}catch(x){}};
-  var off=function(e){keys[k]=0;b.classList.remove('on');};
+  if(k==='brake'){
+    /* Handy: Bremse tippen = anhalten/festhalten, nochmal tippen = loesen. Zu Fuss: gedrueckt halten = rueckwaerts. */
+    b.addEventListener('pointerdown',function(e){
+      e.preventDefault();
+      if(!touchAuto){keys.brake=1;b.classList.add('on');try{b.setPointerCapture(e.pointerId)}catch(x){}return;}
+      if(onFoot){keys.brake=1;b.classList.add('on');}
+      else{keys.brake=keys.brake?0:1;b.classList.toggle('on',!!keys.brake);}
+    });
+    var offB=function(){if(!touchAuto||onFoot){keys.brake=0;b.classList.remove('on');}};
+    b.addEventListener('pointerup',offB);b.addEventListener('pointercancel',offB);b.addEventListener('lostpointercapture',offB);
+    b.addEventListener('contextmenu',function(e){e.preventDefault()});
+    return;
+  }
+  var on=function(e){e.preventDefault();if(k==='horn'&&onFoot)keys.gas=1;else keys[k]=1;b.classList.add('on');try{b.setPointerCapture(e.pointerId)}catch(x){}};
+  var off=function(e){keys[k]=0;if(k==='horn')keys.gas=0;b.classList.remove('on');};
   b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',off);
   b.addEventListener('contextmenu',function(e){e.preventDefault()});
 });
@@ -1698,6 +1720,8 @@ function exitCar(stn){
   if(CHAR.gun)CHAR.gun.visible=weaponDrawn&&!invOpen;
   footCam.set(charPos.x,2.05,charPos.z+4.3);
   for(var k in keys)keys[k]=0;
+  document.querySelectorAll('#touch .tb.on').forEach(function(b){b.classList.remove('on');});
+  var hb=document.querySelector('#touch .tb[data-k="horn"]');if(hb)hb.textContent='LAUF';
   showPop('Ausgestiegen');
 }
 function updateNpcs(dt,dz){
@@ -1722,6 +1746,8 @@ function updateNpcs(dt,dz){
 function enterCar(){
   onFoot=false;charSpeed=0;if(CHAR)CHAR.g.visible=false;
   for(var k in keys)keys[k]=0;
+  document.querySelectorAll('#touch .tb.on').forEach(function(b){b.classList.remove('on');});
+  var hb=document.querySelector('#touch .tb[data-k="horn"]');if(hb)hb.textContent='HUPE';
   showPop('Eingestiegen');
 }
 function updateFoot(dt){
@@ -1729,7 +1755,6 @@ function updateFoot(dt){
   if(muzzleT>0)muzzleT-=dt;if(recoil>0)recoil=Math.max(0,recoil-dt*7);
   var stn=stationNear(49),wb=walkBounds(stn);
   var f=(keys.gas?1:0)-(keys.brake?1:0),s=(keys.r?1:0)-(keys.l?1:0);
-  if(touchAuto&&!keys.brake)f=1;
   if(invOpen){f=0;s=0;}
   var run=!!keys.boost;
   var mvx=f*(-Math.sin(camYaw))+s*Math.cos(camYaw),mvz=f*(-Math.cos(camYaw))+s*(-Math.sin(camYaw));
@@ -1932,12 +1957,13 @@ function updateHud(dt){
   $('#combo').textContent=combo>1?'Kombo ×'+combo:'';
   $('#boostbar').style.transform='scaleX('+boost.toFixed(3)+')';
   $('#boostbox').classList.toggle('on',boosting);
+  var spdEl=document.querySelector('.speed');if(spdEl)spdEl.style.visibility=onFoot?'hidden':'visible';
   var prEl=$('#prompt');
-  var ub=$('#useBtn');if(ub)ub.style.visibility=state==='play'?'visible':'hidden';
+  var uv=state==='play'?'visible':'hidden';var ub=$('#useBtn');if(ub)ub.style.visibility=uv;var ib=$('#invBtn');if(ib)ib.style.visibility=uv;
   var cr=$('#cross');if(cr)cr.style.display=(state==='play'&&onFoot&&weaponDrawn&&!invOpen)?'block':'none';
   if(state==='play'){
-    if(onFoot){prEl.textContent=touchAuto?((Math.hypot(charPos.x-px,charPos.z)<3.4?'EIN/AUS: Einsteigen \u00b7 ':'')+'Pfeile: Laufen \u00b7 BREMSE: R\u00fcckw\u00e4rts \u00b7 Wischen: Kamera'):(Math.hypot(charPos.x-px,charPos.z)<3.4?'F: Einsteigen \u00b7 ':'')+'WASD: Laufen \u00b7 Shift: Sprinten \u00b7 E: Inventar';}
-    else prEl.textContent=touchAuto?(Math.abs(speed)<4.5?'EIN/AUS: Aussteigen \u00b7 TASCHE: Inventar':'Anhalten zum Aussteigen'):(Math.abs(speed)<4.5?'F: Aussteigen \u00b7 E: Inventar':'Anhalten zum Aussteigen');
+    if(onFoot){prEl.textContent=touchAuto?(Math.hypot(charPos.x-px,charPos.z)<3.4?'EIN/AUS: Einsteigen \u00b7 LAUF: Laufen':'LAUF halten: Laufen \u00b7 Wischen: Kamera'):(Math.hypot(charPos.x-px,charPos.z)<3.4?'F: Einsteigen \u00b7 ':'')+'WASD: Laufen \u00b7 Shift: Sprinten \u00b7 E: Inventar';}
+    else prEl.textContent=touchAuto?(Math.abs(speed)<4.5?'EIN/AUS: Aussteigen \u00b7 TASCHE: Inventar':'BREMSE tippen: Anhalten'):(Math.abs(speed)<4.5?'F: Aussteigen \u00b7 E: Inventar':'Anhalten zum Aussteigen');
   }else prEl.textContent='';
   $('#vig').style.opacity=state==='menu'?0:clamp((speed-40)/50,0,.9).toFixed(2);
   if(adminPanelOpen){
