@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Stadt Rush</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -119,7 +119,7 @@ body.touch .bottom{position:absolute;left:0;right:0;bottom:calc(env(safe-area-in
   .stat b{font-size:24px}
 }
 /* Tablet und Touch: Knopfgröße folgt der Bildschirmgröße */
-:root{--tb:clamp(68px,12vmin,104px)}
+:root{--tb:clamp(54px,12.5vmin,104px)}
 #gl{touch-action:none}
 .tb{width:var(--tb);height:var(--tb)}
 body.touch .bottom{bottom:calc(env(safe-area-inset-bottom,0px) + var(--tb) + 38px)}
@@ -165,6 +165,27 @@ body.touch #invBtn{display:grid}
 .inv-name{font:700 16px var(--display)}
 .inv-state{font:600 11px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--gold)}
 .inv-meta{font:600 13px var(--body);color:var(--mute)}
+/* Handy: kein Gummiband-Ziehen, kompakte Anzeige auf kleinen Bildschirmen */
+html,body{overscroll-behavior:none}
+.tb{-webkit-touch-callout:none}
+@media (max-width:520px){
+  .top-row{gap:6px}
+  .right-col{gap:6px}
+  .icon{width:36px;height:36px;font-size:15px}
+  .stat b{font-size:21px}
+  .stat small{font-size:11px}
+  .lbl{font-size:9px}
+  .tgrp{gap:8px}
+  .tb{font-size:10px}
+  .tb.big{font-size:22px}
+  .speed b{font-size:42px}
+  .menu-inner{gap:10px;padding-block:14px 12px}
+  .brand h1{font-size:clamp(32px,11vw,52px)}
+  .brand p{font-size:13px}
+  .go{padding:14px 20px;font-size:16px}
+  #useBtn,#invBtn{bottom:calc(env(safe-area-inset-bottom,0px) + var(--tb) + 100px)}
+  body.touch .bottom{bottom:calc(env(safe-area-inset-bottom,0px) + var(--tb) + 32px)}
+}
 </style>
 
 <canvas id="gl"></canvas>
@@ -1343,17 +1364,41 @@ var HINT_KEYS=$('#hint').innerHTML;
 function setTouchMode(on){
   if(on===touchAuto)return;
   touchAuto=on;document.body.classList.toggle('touch',on);
-  $('#hint').innerHTML=on?'Mit den Pfeilknöpfen lenken, Bremse, Nitro und Hupe per Knopf. Gas gibt das Auto selbst. Anhalten und EIN/AUS für Ein-/Aussteigen, TASCHE für das Inventar.':HINT_KEYS;
+  $('#hint').innerHTML=on?'Mit den Pfeilknöpfen lenken, Bremse, Nitro und Hupe per Knopf. Gas gibt das Auto selbst. Anhalten und EIN/AUS für Ein-/Aussteigen, TASCHE für das Inventar. Mit dem Finger über den Bildschirm wischen: Kamera drehen. Tippen: Schießen (mit ausgerüsteter Pistole).':HINT_KEYS;
   for(var k in keys)keys[k]=0;
 }
 if(window.matchMedia&&matchMedia('(pointer:coarse)').matches)setTouchMode(true);
 window.addEventListener('pointerdown',function(e){if(e.pointerType==='touch')setTouchMode(true);},{passive:true});
-var cvEl=document.getElementById('gl'),dragging=false;
+var cvEl=document.getElementById('gl'),dragging=false,tLook=null;
 cvEl.addEventListener('pointerdown',function(e){
-  if(state!=='play'||!onFoot||!weaponDrawn||invOpen)return;
-  if(e.pointerType==='mouse'){if(document.pointerLockElement===cvEl&&e.button===0)shoot();}
-  else shoot();
+  if(state!=='play'||invOpen)return;
+  if(e.pointerType==='mouse'){
+    if(onFoot&&weaponDrawn&&document.pointerLockElement===cvEl&&e.button===0)shoot();
+    return;
+  }
+  /* Finger: Wischen dreht die Kamera, kurzes Tippen schie\u00dft */
+  if(tLook)return;
+  tLook={id:e.pointerId,x:e.clientX,y:e.clientY,moved:0};
+  try{cvEl.setPointerCapture(e.pointerId);}catch(x){}
 });
+cvEl.addEventListener('pointermove',function(e){
+  if(!tLook||e.pointerId!==tLook.id||state!=='play'||invOpen)return;
+  var dx=e.clientX-tLook.x,dy=e.clientY-tLook.y;tLook.x=e.clientX;tLook.y=e.clientY;
+  tLook.moved+=Math.abs(dx)+Math.abs(dy);
+  if(tLook.moved<3)return;
+  var k=window.innerHeight<500?.006:.0045;
+  camYaw-=dx*k;
+  camPitch=clamp(camPitch+dy*k*.85,onFoot?-.35:.03,onFoot?.95:1.0);
+  if(!onFoot)camManualT=0;
+});
+function endTouchLook(e){
+  if(!tLook||e.pointerId!==tLook.id)return;
+  var tap=e.type==='pointerup'&&tLook.moved<12;
+  tLook=null;
+  if(tap&&state==='play'&&onFoot&&weaponDrawn&&!invOpen)shoot();
+}
+cvEl.addEventListener('pointerup',endTouchLook);
+cvEl.addEventListener('pointercancel',endTouchLook);
 cvEl.addEventListener('mousedown',function(e){
   if(e.button!==0||state!=='play'||invOpen)return;
   if(document.pointerLockElement!==cvEl){
@@ -1891,8 +1936,8 @@ function updateHud(dt){
   var ub=$('#useBtn');if(ub)ub.style.visibility=state==='play'?'visible':'hidden';
   var cr=$('#cross');if(cr)cr.style.display=(state==='play'&&onFoot&&weaponDrawn&&!invOpen)?'block':'none';
   if(state==='play'){
-    if(onFoot){prEl.textContent=(Math.hypot(charPos.x-px,charPos.z)<3.4?'F: Einsteigen \u00b7 ':'')+'WASD: Laufen \u00b7 Shift: Sprinten \u00b7 E: Inventar';}
-    else prEl.textContent=Math.abs(speed)<4.5?'F: Aussteigen \u00b7 E: Inventar':'Anhalten zum Aussteigen';
+    if(onFoot){prEl.textContent=touchAuto?((Math.hypot(charPos.x-px,charPos.z)<3.4?'EIN/AUS: Einsteigen \u00b7 ':'')+'Pfeile: Laufen \u00b7 BREMSE: R\u00fcckw\u00e4rts \u00b7 Wischen: Kamera'):(Math.hypot(charPos.x-px,charPos.z)<3.4?'F: Einsteigen \u00b7 ':'')+'WASD: Laufen \u00b7 Shift: Sprinten \u00b7 E: Inventar';}
+    else prEl.textContent=touchAuto?(Math.abs(speed)<4.5?'EIN/AUS: Aussteigen \u00b7 TASCHE: Inventar':'Anhalten zum Aussteigen'):(Math.abs(speed)<4.5?'F: Aussteigen \u00b7 E: Inventar':'Anhalten zum Aussteigen');
   }else prEl.textContent='';
   $('#vig').style.opacity=state==='menu'?0:clamp((speed-40)/50,0,.9).toFixed(2);
   if(adminPanelOpen){
